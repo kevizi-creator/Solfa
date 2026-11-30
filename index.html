@@ -26,6 +26,9 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+html,body,.app,button,select,label,svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{
@@ -2057,6 +2060,8 @@ document.addEventListener('keydown',function(e){
   }
 });
 
+document.addEventListener('contextmenu',function(e){ if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
+document.addEventListener('selectstart',function(e){ if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
 renderLevels(); renderChips(); renderAnswers(); renderFeel(); renderStats(); update(); paintTimer(cfg.timer);
 if(cfg.sound==='piano') loadPiano();
 })();
