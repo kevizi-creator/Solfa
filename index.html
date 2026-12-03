@@ -854,7 +854,9 @@ var ctx=null, bus=null, timers=[];
 /* iPhone: the side silent switch mutes web audio unless the page asks for a "playback" audio session. */
 var SILENT_WAV='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', silentEl=null;
 function playbackSession(){
-  try{ if(navigator.audioSession) navigator.audioSession.type=(typeof micOn!=='undefined'&&micOn)?'play-and-record':'playback'; }catch(e){}
+  var rec=(typeof micOn!=='undefined'&&micOn)||(typeof micPending!=='undefined'&&micPending);
+  try{ if(navigator.audioSession) navigator.audioSession.type=rec?'play-and-record':'playback'; }catch(e){}
+  if(rec){ if(silentEl){ try{silentEl.pause()}catch(e){} } return; }
   if(!silentEl){
     try{ silentEl=new Audio(SILENT_WAV); silentEl.loop=true; silentEl.setAttribute('playsinline',''); silentEl.volume=0.01; }catch(e){ silentEl=null; }
   }
@@ -1035,11 +1037,14 @@ function timeUp(){
 }
 
 /* ---------- microphone ---------- */
-var micFailed=false;
+var micFailed=false, micPending=false;
 var micOn=false, stream=null, analyser=null, abuf=null, listenTimer=null, listening=false, holdMs=0, noisy=false, hist=[], histN=0;
 function enableMic(){
+  micPending=true;
   var c=ensureCtx();
-  if(!c||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ micFail(); return; }
+  try{ if(navigator.audioSession) navigator.audioSession.type='play-and-record'; }catch(e){}
+  if(silentEl){ try{silentEl.pause()}catch(e){} }
+  if(!c||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ micFail({name:'NoApi'}); return; }
   els.micBtn.disabled=true; els.micMsg.textContent='Waiting for permission…';
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
     .then(function(s){
@@ -1048,16 +1053,21 @@ function enableMic(){
       analyser=c.createAnalyser(); analyser.fftSize=2048;
       src.connect(analyser);
       abuf=new Float32Array(analyser.fftSize);
-      micOn=true; try{ if(navigator.audioSession) navigator.audioSession.type='play-and-record'; }catch(e){} micFailed=false; els.micBtn.disabled=false; hist=[]; histN=0; noisy=false; renderNoise(); update();
+      micPending=false; micOn=true; try{ if(navigator.audioSession) navigator.audioSession.type='play-and-record'; }catch(e){} micFailed=false; els.micBtn.disabled=false; hist=[]; histN=0; noisy=false; renderNoise(); update();
       if(phase==='asking'&&cfg.mode==='sing') startListening();
       else ambientCheck();
     })
-    .catch(function(){ micFail(); });
+    .catch(function(e){ micFail(e); });
 }
-function micFail(){
-  micOn=false; micFailed=true; noisy=false; els.micBtn.disabled=false;
+function micFail(e){
+  micPending=false; micOn=false; micFailed=true; noisy=false; els.micBtn.disabled=false;
   els.micBtn.textContent='Try again';
-  els.micMsg.textContent='Mic is blocked here. Mark yourself instead.';
+  var n=(e&&e.name)||'', ios=false; try{ ios=!!IS_IOS; }catch(x){}
+  els.micMsg.textContent=
+    (n==='NotAllowedError'||n==='SecurityError')?(ios?'Mic is blocked. Allow the microphone for this app in your iPhone Settings, then tap Try again.':'Mic is blocked. Allow the microphone in your browser settings, then tap Try again.')
+    :n==='NotFoundError'?'No microphone was found on this phone.'
+    :n==='NotReadableError'?'The mic is busy in another app. Close it, then tap Try again.'
+    :'The mic could not start'+(n?' ('+n+')':'')+'. Mark yourself instead.';
   update();
 }
 function setHeard(t){els.heard.textContent=t}
