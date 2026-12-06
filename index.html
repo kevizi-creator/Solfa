@@ -1291,7 +1291,11 @@ function hearDo(){
   }
   seq([{midi:q.tonic,dur:1.6,cb:function(){setStatus(doMsg(),true)}}]);
 }
+/* The scale would give the answer away while a mystery note is waiting, so it is locked until the question is over.
+   Same rule in every mode, Sing it back included. */
+function scaleLocked(){ return phase==='asking'; }
 function hearScale(){
+  if(scaleLocked()) return;
   var key=q?q.key:KEYS[0];
   var t=q?q.tonic:(function(){var x=BASE[cfg.range]; while(x%12!==0) x++; return x})();
   var hide=hideNow();
@@ -1746,6 +1750,7 @@ function update(){
   $('#subSolfa').setAttribute('aria-pressed',cfg.sub==='solfa');
   $('#subEcho').setAttribute('aria-pressed',cfg.sub==='echo');
   els.hearNote.disabled=(phase==='idle');
+  els.hearScale.disabled=scaleLocked();
   els.answers.querySelectorAll('.ans').forEach(function(b){
     if(phase==='asking') b.disabled=false;
     else if(phase==='idle'){b.disabled=true; b.classList.remove('right','wrong')}
